@@ -1,5 +1,6 @@
 {
- "schema_version": 1,
+  "schema_version": 1,
+  "description": "catalog.json - Official PELDRUN Tool Catalog. Fetched remotely by PELDRUN instances via PELDRUN_TOOL_CATALOG_URL.",
+  "updated_at": "2026-12-15T00:00:00Z",
   "items": []
 }
-

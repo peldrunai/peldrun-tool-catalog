@@ -1,0 +1,226 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://raw.githubusercontent.com/peldrunai/peldrun-tool-catalog/main/schema/catalog.schema.json",
+  "$comment": "schema/catalog.schema.json",
+  "title": "PELDRUN Tool Catalog",
+  "description": "JSON Schema for the remote tool catalog consumed by PELDRUN via PELDRUN_TOOL_CATALOG_URL. Mirrors omweb.tools.catalog.schema.ToolCatalogItem (Pydantic v2), excluding the computed fields installable / installability_reason which the backend derives at load time. The runtime model uses extra='allow' for forward compatibility with future catalog authors; this schema is deliberately strict (additionalProperties: false) so authoring typos are caught in CI instead of being silently ignored at runtime.",
+  "type": "object",
+  "required": ["schema_version", "items"],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "type": "integer",
+      "const": 1,
+      "description": "Catalog format version. Currently only 1 is supported."
+    },
+    "description": {
+      "type": "string",
+      "description": "Human-readable description of the catalog's purpose."
+    },
+    "updated_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "ISO-8601 timestamp of the last catalog update. Informational only; bumped automatically by scripts/import_catalog_entry.py."
+    },
+    "items": {
+      "type": "array",
+      "description": "List of installable tool bundles.",
+      "items": { "$ref": "#/definitions/catalogItem" }
+    }
+  },
+  "definitions": {
+    "developerInfo": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "url": { "type": ["string", "null"], "format": "uri" },
+        "email": { "type": ["string", "null"] },
+        "avatar_url": { "type": ["string", "null"], "format": "uri" },
+        "github_username": { "type": ["string", "null"] },
+        "verified": {
+          "type": "boolean",
+          "default": false,
+          "description": "Renders the verified shield on the catalog card and details modal. This is the tool catalog's trust signal; there is no separate flat 'trust' field because CatalogToolCard reads developer.verified only."
+        }
+      }
+    },
+    "catalogItem": {
+      "type": "object",
+      "required": ["id", "name", "version", "description"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+          "description": "Canonical tool identifier. MUST equal the bundle's manifest.id verbatim: BundleManager registers manifest.id as-is and the catalog loader rejects any id that sanitize_tool_identifier() would rewrite. Unlike skills, case and hyphens are preserved -- do not lowercase."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Technical name of the tool. Should match manifest.name."
+        },
+        "display_name": {
+          "type": ["string", "null"],
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Human-friendly name shown in the UI. Falls back to `name` when null or omitted."
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500,
+          "description": "One-line summary shown on the catalog card."
+        },
+        "version": {
+          "type": "string",
+          "pattern": "^\\d+\\.\\d+\\.\\d+(?:-[0-9A-Za-z.-]+)?(?:\\+[0-9A-Za-z.-]+)?$",
+          "description": "Semantic version. MUST match the bundle's manifest.version, otherwise the Store shows a permanent 'Update available' badge."
+        },
+        "download_url": {
+          "type": ["string", "null"],
+          "format": "uri",
+          "pattern": "^https://",
+          "description": "HTTPS URL of the tool bundle ZIP. Required for installability; when null the item is preview-only. The backend streams this URL with a 50 MB hard cap and verifies its SHA-256 before any file reaches disk."
+        },
+        "checksum_sha256": {
+          "type": ["string", "null"],
+          "pattern": "^[0-9a-f]{64}$",
+          "description": "Lowercase hex SHA-256 of the exact ZIP bytes served at download_url. Required for installability. Re-zipping the same source tree changes this digest -- always hash the artifact you actually upload."
+        },
+        "brand_color": {
+          "type": ["string", "null"],
+          "pattern": "^#[0-9A-Fa-f]{6}$",
+          "description": "Primary brand color as 6-digit hex (e.g. '#3B82F6'). Rendered as the card's left-border accent and the icon tint."
+        },
+        "icon": {
+          "type": ["string", "null"],
+          "description": "Icon name (when icon_type='name') or full inline SVG markup (when icon_type='svg'). SVG is re-sanitized in the browser before rendering."
+        },
+        "icon_type": {
+          "type": "string",
+          "enum": ["name", "svg"],
+          "default": "name",
+          "description": "How to interpret the `icon` field. Catalog cards render a neutral wrench fallback for named icons."
+        },
+        "category": {
+          "type": "string",
+          "enum": ["execution", "system", "storage", "network", "custom"],
+          "default": "custom",
+          "description": "Tool domain, mirroring SovereignBaseTool.category. Note: 'bundle' is a registry-level origin label, not a catalog category."
+        },
+        "safety_level": {
+          "type": "string",
+          "enum": ["safe", "read_only", "dangerous", "custom"],
+          "default": "safe",
+          "description": "Safety tier, mirroring SUPPORTED_SAFETY_LEVELS in omweb.tools.catalog.schema. Rendered as a lock chip on the card."
+        },
+        "stability": {
+          "type": ["string", "null"],
+          "enum": ["experimental", "beta", "stable", "deprecated", null],
+          "description": "Lifecycle tier. 'deprecated' renders an amber badge on the card."
+        },
+        "capabilities": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1, "maxLength": 48 },
+          "maxItems": 24,
+          "uniqueItems": true,
+          "description": "Declared capability identifiers (e.g. 'http_get', 'file_read'). Informational: the bundle's own code is the source of truth for enforcement."
+        },
+        "permissions": {
+          "type": "object",
+          "description": "Declared permission surface, e.g. {\"network\": true, \"filesystem\": false}. Surfaced in the details modal so the user sees the cost before installing. Advisory only.",
+          "additionalProperties": true
+        },
+        "tags": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1, "maxLength": 32 },
+          "maxItems": 20,
+          "uniqueItems": true,
+          "description": "Free-form tags used by the Store search box."
+        },
+        "install_warnings": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1, "maxLength": 500 },
+          "maxItems": 10,
+          "description": "Advisory strings shown on the card and in the install modal (e.g. 'This tool requires outbound network access.'). The UI never infers these."
+        },
+        "author": {
+          "type": ["string", "null"],
+          "description": "Publisher name (flat, kept for parity with the sibling catalogs). Prefer `developer` for richer metadata."
+        },
+        "author_url": { "type": ["string", "null"], "format": "uri" },
+        "homepage": { "type": ["string", "null"], "format": "uri" },
+        "developer": {
+          "oneOf": [
+            { "$ref": "#/definitions/developerInfo" },
+            { "type": "null" }
+          ],
+          "description": "Structured publisher metadata. Rendered as a rich block in the details modal when present."
+        },
+        "repository_url": {
+          "type": ["string", "null"],
+          "format": "uri",
+          "description": "Source repository URL."
+        },
+        "license": {
+          "type": ["string", "null"],
+          "maxLength": 80,
+          "description": "SPDX identifier (e.g. 'MIT', 'Apache-2.0')."
+        },
+        "docs_url": { "type": ["string", "null"], "format": "uri" },
+        "changelog_url": { "type": ["string", "null"], "format": "uri" },
+        "screenshots": {
+          "type": "array",
+          "items": { "type": "string", "format": "uri" },
+          "maxItems": 8,
+          "description": "Image URLs listed in the details modal."
+        },
+        "release_date": {
+          "type": ["string", "null"],
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "description": "ISO-8601 release date (YYYY-MM-DD). Informational."
+        }
+      },
+      "allOf": [
+        {
+          "$comment": "Supply-chain integrity: a published download must carry its digest.",
+          "if": {
+            "properties": { "download_url": { "type": "string" } },
+            "required": ["download_url"]
+          },
+          "then": {
+            "required": ["checksum_sha256"],
+            "properties": { "checksum_sha256": { "type": "string" } }
+          }
+        },
+        {
+          "$comment": "The reverse direction: a digest without a download is an authoring mistake.",
+          "if": {
+            "properties": { "checksum_sha256": { "type": "string" } },
+            "required": ["checksum_sha256"]
+          },
+          "then": {
+            "required": ["download_url"],
+            "properties": { "download_url": { "type": "string" } }
+          }
+        },
+        {
+          "$comment": "A dangerous tool must warn the user before install. Silent dangerous installs are rejected in CI.",
+          "if": {
+            "properties": { "safety_level": { "const": "dangerous" } },
+            "required": ["safety_level"]
+          },
+          "then": {
+            "required": ["install_warnings"],
+            "properties": {
+              "install_warnings": { "type": "array", "minItems": 1 }
+            }
+          }
+        }
+      ]
+    }
+  }
+}
