@@ -48,11 +48,14 @@ jobs:
     timeout-minutes: 10
 
     steps:
-      # Same pin as validate-catalog.yml: checkout@v5 failed to resolve the
-      # commit SHA on this repository. Keep both workflows on identical
-      # majors so a green validate run also validates the import path.
+      # Same ref-based checkout as validate-catalog.yml. Fetching by commit
+      # SHA fails on this repository; fetching the advertised ref does not.
+      # On workflow_dispatch, github.ref is the selected branch ref.
       - name: Checkout catalog repository
         uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
+          fetch-depth: 0
 
       - name: Set up Python
         uses: actions/setup-python@v5

@@ -32,13 +32,23 @@ jobs:
     timeout-minutes: 5
 
     steps:
-      # Pinned to the majors proven green in peldrun-skill-catalog.
-      # checkout@v5 fetches by explicit commit SHA and failed on this repo
-      # with "couldn't find remote ref <sha>" (git exit 128) on two
-      # consecutive runs, which skipped every content check below.
-      # Do not bump these majors without a green run to prove it.
+      # Fetch by REF, never by commit SHA.
+      #
+      # Without an explicit `ref`, checkout resolves the push event's SHA
+      # and runs: git fetch --depth=1 origin +<sha>:refs/remotes/origin/main
+      # That failed on this repository with "fatal: couldn't find remote
+      # ref <sha>" (git exit 128) on three consecutive runs, on BOTH
+      # checkout@v4 and @v5 -- so the action version is not the cause.
+      #
+      # Passing `ref` makes checkout fetch the advertised ref instead:
+      #   git fetch origin +refs/heads/main:refs/remotes/origin/main
+      # fetch-depth: 0 removes shallow negotiation entirely, so no SHA
+      # is ever sent as a `want`. Keep both settings together.
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
+          fetch-depth: 0
 
       - name: Set up Python
         uses: actions/setup-python@v5
