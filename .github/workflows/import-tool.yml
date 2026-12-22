@@ -48,11 +48,14 @@ jobs:
     timeout-minutes: 10
 
     steps:
+      # Same pin as validate-catalog.yml: checkout@v5 failed to resolve the
+      # commit SHA on this repository. Keep both workflows on identical
+      # majors so a green validate run also validates the import path.
       - name: Checkout catalog repository
-        uses: actions/checkout@v5
+        uses: actions/checkout@v4
 
       - name: Set up Python
-        uses: actions/setup-python@v6
+        uses: actions/setup-python@v5
         with:
           python-version: "3.12"
 

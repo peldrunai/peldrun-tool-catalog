@@ -32,11 +32,16 @@ jobs:
     timeout-minutes: 5
 
     steps:
+      # Pinned to the majors proven green in peldrun-skill-catalog.
+      # checkout@v5 fetches by explicit commit SHA and failed on this repo
+      # with "couldn't find remote ref <sha>" (git exit 128) on two
+      # consecutive runs, which skipped every content check below.
+      # Do not bump these majors without a green run to prove it.
       - name: Checkout repository
-        uses: actions/checkout@v5
+        uses: actions/checkout@v4
 
       - name: Set up Python
-        uses: actions/setup-python@v6
+        uses: actions/setup-python@v5
         with:
           python-version: "3.12"
 
