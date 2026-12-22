@@ -1,0 +1,32 @@
+# .gitattributes
+#
+# The CI workflow rejects CRLF line endings and a missing final newline in
+# catalog.json and schema/catalog.schema.json. Normalizing on checkin alone
+# is not enough: a Windows editor can reintroduce CRLF in the working tree,
+# and the next commit would fail the "Check for CRLF line endings" step.
+# eol=lf forces LF on checkout as well, so the working tree always matches
+# what CI expects.
+* text=auto eol=lf
+
+# Explicit declarations keep the intent readable and survive future edits
+# to the catch-all rule above.
+*.json         text eol=lf
+*.yml          text eol=lf
+*.yaml         text eol=lf
+*.py           text eol=lf
+*.md           text eol=lf
+*.txt          text eol=lf
+*.svg          text eol=lf
+LICENSE        text eol=lf
+.gitignore     text eol=lf
+.gitattributes text eol=lf
+
+# Binary artifacts must never be normalized or diffed as text.
+# "binary" is the built-in macro for "-text -diff".
+*.zip  binary
+*.png  binary
+*.jpg  binary
+*.jpeg binary
+*.gif  binary
+*.ico  binary
+*.pdf  binary

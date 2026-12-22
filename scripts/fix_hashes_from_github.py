@@ -293,6 +293,14 @@ def main(argv: Optional[List[str]] = None) -> int:
     items = catalog.get("items", [])
     if not items:
         print("No items in catalog.")
+        # An empty catalog still has to satisfy the CI formatting contract.
+        # Returning here without normalizing used to leave a missing final
+        # newline in place, so the repair path advertised in README did
+        # nothing for a zero-item catalog. --check must never write, so
+        # normalization stays fix-mode only.
+        if not args.check and not original_text.endswith("\n"):
+            _write_catalog(path, catalog)
+            print(f"Normalized {path} (added trailing newline)")
         return 0
 
     mode = "CHECK" if args.check else "FIX"
